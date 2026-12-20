@@ -1,0 +1,17 @@
+# Local runtime state, secrets, logs & backups (NEVER commit!)
+data/
+*.log
+
+# Python virtual environment & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Machine-specific Windows shortcuts & IDE files
+*.lnk
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

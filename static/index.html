@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Amnezia Panel</title>
+  <link rel="icon" href="/static/app.ico">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- ALWAYS-VISIBLE TOP STATUS BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">A</div>
+        <div>
+          <div class="brand-title">Amnezia Panel</div>
+          <div class="brand-sub">Управление IP и телефонами</div>
+        </div>
+      </div>
+
+      <div class="topbar-server">
+        <label for="global-server">Сервер:</label>
+        <select id="global-server"></select>
+      </div>
+
+      <div class="topbar-stats">
+        <div class="stat-pill">
+          <span class="stat-label">Агент</span>
+          <span class="stat-val" id="top-agent">—</span>
+        </div>
+        <button class="stat-pill stat-pill-btn" id="top-clients-pill" title="Открыть список клиентов">
+          <span class="stat-label">Клиенты</span>
+          <span class="stat-val" id="top-clients">—</span>
+        </button>
+        <div class="stat-pill">
+          <span class="stat-label">IP сервера</span>
+          <span class="stat-val mono" id="top-direct-ip">—</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Выходной IP</span>
+          <span class="stat-val mono accent" id="top-exit-ip">—</span>
+        </div>
+        <button class="btn btn-sm" id="btn-top-refresh">Обновить статус</button>
+        <button class="btn btn-sm btn-danger" id="btn-shutdown" title="Остановить фоновый процесс панели">Выход</button>
+      </div>
+    </header>
+
+    <!-- 3 SIMPLE TABS -->
+    <nav class="tabs-bar">
+      <button class="tab-btn active" data-tab="ip">1. Сменить IP для сайтов</button>
+      <button class="tab-btn" data-tab="phones">2. Телефоны и бэкапы</button>
+      <button class="tab-btn" data-tab="servers">3. Серверы и смена IP</button>
+    </nav>
+
+    <!-- GLOBAL ACTIVE OPERATIONS PROGRESS BAR -->
+    <div class="activity-bar" id="activity-bar" aria-live="polite">
+      <div class="activity-inner">
+        <span class="spinner"></span>
+        <span class="activity-text" id="activity-text">Выполняется...</span>
+        <span class="activity-timer mono" id="activity-timer">0:00</span>
+      </div>
+      <div class="activity-track"><div class="activity-indeterminate"></div></div>
+    </div>
+
+    <main class="container">
+      <!-- TAB 1: MULTI-PROFILE ROUTING & LIVE IP VERIFICATION -->
+      <section class="tab active" id="tab-ip">
+        <!-- DYNAMIC LIVE IP VERIFICATION STRIP -->
+        <div class="card ip-verify-card">
+          <div class="ip-verify-head">
+            <div>
+              <span class="step-num">Живая проверка</span>
+              <h2 style="font-size:16px;">Текущие IP-адреса выхода</h2>
+            </div>
+            <div class="btn-row">
+              <span class="muted small" id="ip-verify-time">не проверялось</span>
+              <button class="btn btn-sm btn-primary" id="btn-verify-ip">Проверить IP</button>
+            </div>
+          </div>
+          <div class="ip-verify-strip" id="ip-verify-strip">
+            <div class="ip-verify-item direct">
+              <div class="ip-v-label">Прямой IP сервера</div>
+              <div class="ip-v-val mono" id="verify-direct-ip">—</div>
+            </div>
+            <div class="ip-v-exits" id="verify-exits-list">
+              <span class="muted small">Активен прямой выход (прокси-профили не включены).</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUICK 1-CLICK PROFILES (MULTI-ACTIVE SUPPORT) -->
+        <div class="card">
+          <div class="step-head">
+            <div>
+              <span class="step-num">Мульти-режим</span>
+              <h2>Быстрые профили выхода</h2>
+              <p class="muted small">Можно включить <b>сразу 2 и больше профилей одновременно</b> — например, ИИ через один WARP, а соцсети через другой!</p>
+            </div>
+            <button class="btn btn-primary" id="btn-new-rp">+ Новый профиль</button>
+          </div>
+          <div class="rp-grid" id="rp-grid"></div>
+        </div>
+
+        <!-- PROFILE BUILDER / MANUAL CONFIG -->
+        <div class="card" id="rp-builder-card">
+          <div class="step-head">
+            <div>
+              <span class="step-num" id="rp-builder-badge">Конструктор</span>
+              <h2 id="rp-builder-title">Создать или настроить профиль</h2>
+            </div>
+            <button class="btn btn-sm" id="btn-rp-reset" style="display:none;">Отменить редактирование</button>
+          </div>
+
+          <div class="builder-grid">
+            <div class="builder-col">
+              <div class="field">
+                <label>Название профиля</label>
+                <input type="text" id="rp-name" placeholder="Например: ИИ и YouTube через WARP">
+              </div>
+
+              <div class="field">
+                <label>Через какой VPN выходить</label>
+                <div class="select-with-del">
+                  <select id="rp-upstream"></select>
+                  <button type="button" class="btn btn-danger btn-sm" id="btn-del-upstream" title="Удалить выбранный VPN">×</button>
+                </div>
+                <div class="btn-row" style="margin-top:8px;">
+                  <button type="button" class="btn btn-success btn-sm" id="btn-gen-warp">+ Создать бесплатный WARP</button>
+                  <button type="button" class="btn btn-sm" id="btn-toggle-import">+ Свой фришный VPN</button>
+                </div>
+              </div>
+
+              <div class="import-box" id="import-box" style="display:none;">
+                <div class="field">
+                  <label>Название VPN</label>
+                  <input type="text" id="prof-name" placeholder="Proton Free NL">
+                </div>
+                <div class="field">
+                  <label>Формат</label>
+                  <select id="prof-type">
+                    <option value="auto">Автоопределение</option>
+                    <option value="wireguard">WireGuard (.conf)</option>
+                    <option value="openvpn">OpenVPN (.ovpn)</option>
+                    <option value="vless">VLESS (vless://)</option>
+                    <option value="shadowsocks">Shadowsocks (ss://)</option>
+                    <option value="trojan">Trojan (trojan://)</option>
+                    <option value="socks">SOCKS5 (socks5://)</option>
+                    <option value="http">HTTP (http://)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Конфиг или ссылка (либо файл)</label>
+                  <textarea id="prof-raw" rows="4" placeholder="Вставь .conf / .ovpn или vless://, ss://, trojan://, socks5://"></textarea>
+                  <input type="file" id="prof-file" accept=".conf,.ovpn,.txt">
+                </div>
+                <div class="row-2" id="ovpn-creds" style="display:none;">
+                  <div class="field">
+                    <label>OpenVPN логин</label>
+                    <input type="text" id="prof-ovpn-user">
+                  </div>
+                  <div class="field">
+                    <label>OpenVPN пароль</label>
+                    <input type="password" id="prof-ovpn-pass">
+                  </div>
+                </div>
+                <div class="actions-bar">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-import-profile">Сохранить VPN</button>
+                  <button type="button" class="btn btn-sm" id="btn-cancel-import">Скрыть</button>
+                </div>
+              </div>
+
+              <div class="field" style="margin-top:6px;">
+                <label>Режим работы</label>
+                <div class="mode-stack">
+                  <label class="choice-card compact">
+                    <input type="radio" name="routing-scope" value="selective" checked>
+                    <div>
+                      <div class="choice-title">Только выбранные сайты</div>
+                      <div class="choice-desc">Остальной интернет идёт быстро напрямую.</div>
+                    </div>
+                  </label>
+                  <label class="choice-card compact">
+                    <input type="radio" name="routing-scope" value="all">
+                    <div>
+                      <div class="choice-title">Весь трафик со всех устройств</div>
+                      <div class="choice-desc">Полная смена выходного IP.</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="builder-col" id="domains-section">
+              <div class="field">
+                <label>Готовые сервисы (нажми, чтобы добавить или убрать)</label>
+                <div class="presets-bar" id="domain-presets"></div>
+              </div>
+
+              <div class="field">
+                <label>Добавить свой сайт</label>
+                <div class="domain-add-row">
+                  <input type="text" id="domain-add-input" placeholder="Например: rutracker.org (Enter)">
+                  <button type="button" class="btn btn-sm btn-primary" id="btn-domain-add">+ Добавить</button>
+                  <button type="button" class="btn btn-sm" id="btn-domains-clear">Очистить</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Выбрано сайтов: <strong id="domains-count">0</strong></label>
+                <div class="domain-chips-box" id="domain-chips"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="builder-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-rp-save-apply">Сохранить профиль и включить</button>
+            <button type="button" class="btn" id="btn-rp-save">Только сохранить</button>
+            <button type="button" class="btn" id="btn-apply-routing">Применить без сохранения</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PHONES, QR, CONNECTED CLIENTS & AUTO BACKUPS -->
+      <section class="tab" id="tab-phones">
+        <!-- LIVE CONNECTED CLIENTS -->
+        <div class="card">
+          <div class="step-head">
+            <div>
+              <span class="step-num">Онлайн</span>
+              <h2>Подключённые клиенты</h2>
+            </div>
+            <div class="btn-row">
+              <label class="inline-check">
+                <input type="checkbox" id="clients-only-online">
+                <span>Только онлайн</span>
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="clients-auto-refresh" checked>
+                <span>Авто (10с)</span>
+              </label>
+              <button class="btn btn-sm btn-primary" id="btn-refresh-clients">Обновить</button>
+            </div>
+          </div>
+
+          <div class="clients-summary" id="clients-summary">
+            <span class="summary-chip ok">Онлайн: <strong id="cs-online">0</strong></span>
+            <span class="summary-chip">Всего: <strong id="cs-total">0</strong></span>
+            <span class="summary-chip">↓ Отдано сервером: <strong id="cs-tx">0 Б</strong></span>
+            <span class="summary-chip">↑ Принято сервером: <strong id="cs-rx">0 Б</strong></span>
+            <span class="summary-chip muted" id="cs-updated">не обновлялось</span>
+          </div>
+
+          <div id="clients-list" class="table-wrap">
+            <div class="empty">Нажми «Обновить» или перейди на эту вкладку — загрузится список всех устройств с сервера.</div>
+          </div>
+        </div>
+
+        <!-- CREATE NEW CLIENT WITH QR + NATIVE vpn:// KEY -->
+        <div class="card">
+          <div class="step-head">
+            <div>
+              <span class="step-num">Как в Amnezia</span>
+              <h2>Подключить новое устройство (QR-код + ключ vpn://)</h2>
+              <p class="muted small">Создаётся сразу с твоим доменом — отсканируй QR в приложении AmneziaVPN или вставь ключ текстом.</p>
+            </div>
+          </div>
+          <div class="client-create-row">
+            <input type="text" id="client-name" placeholder="Имя устройства (например: iPhone-15 или Ноутбук)">
+            <button class="btn btn-primary btn-lg" id="btn-create-client">Создать ключ и QR</button>
+          </div>
+
+          <div class="share-result" id="client-result" style="display:none;">
+            <button type="button" class="share-close-btn" id="btn-close-client-qr" title="Скрыть QR">&times;</button>
+            <div class="qr-card" id="client-qr-box" title="Нажми, чтобы увеличить QR-код">
+              <div class="qr-svg-wrap" id="client-qr-svg"></div>
+              <div class="qr-caption" id="client-qr-caption">Наведи камеру в AmneziaVPN</div>
+              <div class="qr-pager" id="client-qr-pager" style="display:none;">
+                <button type="button" class="qr-pager-btn" id="client-qr-prev">‹</button>
+                <span class="qr-pager-label" id="client-qr-label">1 / 2</span>
+                <button type="button" class="qr-pager-btn" id="client-qr-play">Пауза</button>
+                <button type="button" class="qr-pager-btn" id="client-qr-next">›</button>
+              </div>
+            </div>
+            <div class="share-right">
+              <div class="share-head">
+                <div class="seg-toggle" id="client-fmt-toggle">
+                  <button type="button" class="seg-btn active" data-fmt="vpn">Для AmneziaVPN (vpn://)</button>
+                  <button type="button" class="seg-btn" data-fmt="conf">Для AmneziaWG (.conf)</button>
+                </div>
+                <span class="badge ok" id="client-meta-badge" style="margin-top:0;"></span>
+              </div>
+              <textarea id="client-output" rows="6" readonly></textarea>
+              <div class="actions-bar" style="margin-top:10px;">
+                <button class="btn btn-primary" id="btn-copy-client">Скопировать ключ</button>
+                <button class="btn" id="btn-zoom-client-qr">Увеличить QR</button>
+                <button class="btn" id="btn-download-client">Скачать файл</button>
+                <button class="btn" id="btn-hide-client-qr">Скрыть QR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PATCH EXISTING KEY TO DOMAIN (+ QR) -->
+        <div class="card">
+          <div class="step-head">
+            <div>
+              <span class="step-num">Один раз</span>
+              <h2>Перевести старый ключ телефона на домен</h2>
+            </div>
+          </div>
+          <p class="muted small" style="margin-bottom:12px;">
+            Вставь ключ <b>vpn://...</b> из AmneziaVPN <b>ИЛИ</b> файл <b>.conf</b> от AmneziaWG. Домен подставится сам — получишь обновлённый ключ и QR.
+          </p>
+
+          <div class="row-2">
+            <div class="field">
+              <label>Домен сервера</label>
+              <input type="text" id="patch-domain" placeholder="myvpn.duckdns.org">
+            </div>
+            <div class="field">
+              <label>Порт (оставь пустым, чтобы не менять)</label>
+              <input type="number" id="patch-port" placeholder="43835">
+            </div>
+          </div>
+          <div class="field">
+            <label>Исходный ключ (vpn://... или .conf)</label>
+            <textarea id="patch-input" rows="4" placeholder="Вставь vpn://... из AmneziaVPN или текст файла .conf"></textarea>
+            <input type="file" id="patch-file" accept=".conf,.json,.txt">
+          </div>
+          <div class="actions-bar" style="margin-bottom:12px;">
+            <button class="btn btn-primary" id="btn-patch-conf">Заменить IP на домен</button>
+          </div>
+
+          <div class="share-result" id="patch-result" style="display:none;">
+            <button type="button" class="share-close-btn" id="btn-close-patch-qr" title="Скрыть QR">&times;</button>
+            <div class="qr-card" id="patch-qr-box" title="Нажми, чтобы увеличить QR-код">
+              <div class="qr-svg-wrap" id="patch-qr-svg"></div>
+              <div class="qr-caption">Отсканируй на телефон</div>
+              <div class="qr-pager" id="patch-qr-pager" style="display:none;">
+                <button type="button" class="qr-pager-btn" id="patch-qr-prev">‹</button>
+                <span class="qr-pager-label" id="patch-qr-label">1 / 2</span>
+                <button type="button" class="qr-pager-btn" id="patch-qr-play">Пауза</button>
+                <button type="button" class="qr-pager-btn" id="patch-qr-next">›</button>
+              </div>
+            </div>
+            <div class="share-right">
+              <div class="share-head">
+                <span class="badge ok" id="patch-format-badge" style="margin-top:0;"></span>
+              </div>
+              <textarea id="patch-output" rows="6" readonly></textarea>
+              <div class="actions-bar" style="margin-top:10px;">
+                <button class="btn btn-primary" id="btn-copy-patched">Скопировать ключ</button>
+                <button class="btn" id="btn-zoom-patch-qr">Увеличить QR</button>
+                <button class="btn" id="btn-download-patched">Скачать файл</button>
+                <button class="btn" id="btn-hide-patch-qr">Скрыть QR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BACKUPS + AUTOMATED SMART BACKUPS -->
+        <div class="card">
+          <div class="step-head">
+            <div>
+              <h2>Бэкапы и автосохранение</h2>
+              <p class="muted small">Умная ротация всегда хранит ручные бэкапы и последний полный образ AmneziaWG, а старые авто-снимки ключей чистит сама.</p>
+            </div>
+            <button class="btn btn-primary" id="btn-new-backup">+ Сделать бэкап</button>
+          </div>
+
+          <!-- BEAUTIFUL AUTO-BACKUP PANEL -->
+          <div class="autobackup-panel">
+            <div class="ab-top">
+              <label class="switch-label">
+                <input type="checkbox" id="ab-enabled" class="switch-input">
+                <span class="switch-track"></span>
+                <span class="ab-title">Авто-бэкап по расписанию</span>
+              </label>
+              <span class="ab-status muted small" id="ab-status">Выключено</span>
+            </div>
+
+            <div class="ab-controls">
+              <div class="field" style="margin-bottom:0;">
+                <label>Как часто</label>
+                <select id="ab-interval">
+                  <option value="6">Каждые 6 часов</option>
+                  <option value="12">Каждые 12 часов</option>
+                  <option value="24" selected>Раз в день</option>
+                  <option value="72">Раз в 3 дня</option>
+                  <option value="168">Раз в неделю</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Тип снимка</label>
+                <select id="ab-mode">
+                  <option value="keys">Умный: только ключи (~5 КБ)</option>
+                  <option value="full">Полный: ключи + образы (~100 МБ)</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Хранить авто-бэкапов</label>
+                <select id="ab-keep">
+                  <option value="3">Последние 3</option>
+                  <option value="5" selected>Последние 5</option>
+                  <option value="10">Последние 10</option>
+                  <option value="20">Последние 20</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="ab-footer">
+              <label class="inline-check">
+                <input type="checkbox" id="ab-on-client" checked>
+                <span>Авто-снимок ключей при добавлении/удалении клиента</span>
+              </label>
+              <div class="btn-row">
+                <button type="button" class="btn btn-sm" id="btn-ab-run">Запустить сейчас</button>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-ab-save">Сохранить расписание</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="backups-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SERVERS & DEDICATED IP CHANGE -->
+      <section class="tab" id="tab-servers">
+        <!-- DEDICATED SERVER IP CHANGE PANEL -->
+        <div class="card ip-change-card">
+          <div class="step-head">
+            <div>
+              <span class="step-num">Быстрая замена</span>
+              <h2>Сменить IP уже добавленного сервера</h2>
+              <p class="muted small">Выбери сервер, укажи новый IP — панель обновит данные, проверит/поднимет AmneziaWG и обновит домен (DNS). Телефоны перепривязывать не нужно!</p>
+            </div>
+          </div>
+
+          <div class="row-2" style="margin-bottom:12px;">
+            <label class="choice-card compact">
+              <input type="radio" name="ipchg-mode" value="same" checked>
+              <div>
+                <div class="choice-title">Сменился IP у того же VPS</div>
+                <div class="choice-desc">Провайдер выдал новый IP текущему серверу. Обновим IP, проверим агента и обновим DuckDNS/Cloudflare.</div>
+              </div>
+            </label>
+            <label class="choice-card compact">
+              <input type="radio" name="ipchg-mode" value="migrate">
+              <div>
+                <div class="choice-title">Переезд на новый чистый VPS (с бэкапом)</div>
+                <div class="choice-desc">Купил новый сервер. Поставим Docker, восстановим ключи AmneziaWG и обновим домен.</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="row-3">
+            <div class="field">
+              <label>Сервер</label>
+              <select id="ipchg-server"></select>
+            </div>
+            <div class="field">
+              <label>Новый IP адрес</label>
+              <input type="text" id="ipchg-new-ip" placeholder="Например: 95.164.10.20">
+            </div>
+            <div class="field">
+              <label>Новый SSH-пароль (если поменялся)</label>
+              <input type="password" id="ipchg-new-pass" placeholder="Оставь пустым, если тот же">
+            </div>
+          </div>
+
+          <div class="field" id="ipchg-backup-wrap" style="display:none;">
+            <label>Бэкап для восстановления на новом VPS</label>
+            <select id="ipchg-backup"></select>
+          </div>
+
+          <div class="actions-bar">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-ipchg-apply">Сменить IP сейчас</button>
+            <span class="muted small" id="ipchg-current-info"></span>
+          </div>
+        </div>
+
+        <div class="page-header">
+          <div>
+            <h2 style="margin:0 0 4px;">Твои серверы</h2>
+          </div>
+          <button class="btn btn-primary" id="btn-add-server">+ Добавить сервер</button>
+        </div>
+        <div id="servers-list" class="servers-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- COLLAPSIBLE / EXPANDABLE BOTTOM LOG & NOTIFICATIONS DRAWER -->
+  <div class="log-drawer" id="log-drawer">
+    <div class="log-drawer-panel" id="log-drawer-panel">
+      <div class="log-drawer-head">
+        <div class="drawer-filters" id="drawer-filters">
+          <button class="chip active" data-filter="all">Все</button>
+          <button class="chip" data-filter="error">Ошибки</button>
+          <button class="chip" data-filter="ok">Успешно</button>
+          <button class="chip" data-filter="info">Выполнение</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm" id="btn-drawer-copy">Копировать</button>
+          <button class="btn btn-sm" id="btn-drawer-clear">Очистить</button>
+          <button class="icon-btn" id="btn-drawer-close" title="Свернуть">&times;</button>
+        </div>
+      </div>
+      <div class="log-drawer-body" id="log-drawer-body"></div>
+    </div>
+
+    <div class="log-drawer-bar" id="log-drawer-bar">
+      <button class="drawer-toggle-btn" id="btn-drawer-toggle">▲ Журнал и уведомления</button>
+      <div class="drawer-preview" id="drawer-preview">
+        <span class="dot dot-info"></span>
+        <span class="muted">Событий пока нет</span>
+      </div>
+      <div class="drawer-counts">
+        <span class="count-badge" id="drawer-count-all">Всего: 0</span>
+        <span class="count-badge err" id="drawer-count-err" style="display:none;">Ошибок: 0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN QR ZOOM MODAL -->
+  <div class="modal-backdrop" id="qr-modal">
+    <div class="modal qr-zoom-modal">
+      <div class="modal-header">
+        <h2 id="qr-modal-title">QR-код для подключения</h2>
+        <button class="icon-btn" id="qr-modal-close">&times;</button>
+      </div>
+      <div class="qr-zoom-body" id="qr-modal-svg"></div>
+      <div class="qr-pager qr-pager-lg" id="modal-qr-pager" style="display:none;">
+        <button type="button" class="btn btn-sm" id="modal-qr-prev">‹ Назад</button>
+        <span class="qr-pager-label" id="modal-qr-label">1 / 2</span>
+        <button type="button" class="btn btn-sm" id="modal-qr-play">Пауза</button>
+        <button type="button" class="btn btn-sm" id="modal-qr-next">Вперёд ›</button>
+      </div>
+      <p class="muted small" style="text-align:center; margin-top:10px;">Открой приложение AmneziaVPN → «+» → «Сканировать QR-код» (кадры переключаются автоматически)</p>
+      <div class="modal-footer" style="justify-content:center;">
+        <button type="button" class="btn btn-primary" id="qr-modal-ok">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SERVER MODAL -->
+  <div class="modal-backdrop" id="server-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="server-modal-title">Добавить сервер</h2>
+        <button class="icon-btn" id="server-modal-close">&times;</button>
+      </div>
+      <form id="server-form">
+        <input type="hidden" id="srv-id">
+        <div class="row-2">
+          <div class="field">
+            <label>Название</label>
+            <input type="text" id="srv-name" required placeholder="Основной VPS">
+          </div>
+          <div class="field">
+            <label>IP сервера</label>
+            <input type="text" id="srv-host" required placeholder="1.2.3.4">
+          </div>
+        </div>
+        <div class="row-3">
+          <div class="field">
+            <label>SSH порт</label>
+            <input type="number" id="srv-port" value="22">
+          </div>
+          <div class="field">
+            <label>Пользователь</label>
+            <input type="text" id="srv-user" value="root">
+          </div>
+          <div class="field">
+            <label>Вход по</label>
+            <select id="srv-auth-type">
+              <option value="password">Паролю</option>
+              <option value="key">SSH-ключу</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Пароль SSH (или passphrase ключа)</label>
+          <input type="password" id="srv-password" placeholder="••••••">
+        </div>
+        <div class="field" id="srv-key-wrap" style="display:none;">
+          <label>Путь к приватному SSH-ключу на ПК</label>
+          <input type="text" id="srv-key-path" placeholder="C:\Users\...\id_ed25519">
+        </div>
+        <div class="field">
+          <label>Прокси для SSH (если прямой SSH заблокирован, например socks5://127.0.0.1:1080)</label>
+          <input type="text" id="srv-proxy" placeholder="Оставь пустым, если работает напрямую">
+        </div>
+
+        <hr class="sep">
+        <h4>Домен (DDNS) — чтобы телефоны не отваливались при смене IP</h4>
+        <div class="row-2">
+          <div class="field">
+            <label>Сервис</label>
+            <select id="srv-ddns-provider">
+              <option value="none">Не использовать</option>
+              <option value="duckdns">DuckDNS (бесплатный)</option>
+              <option value="cloudflare">Cloudflare DNS</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Домен</label>
+            <input type="text" id="srv-domain" placeholder="myvpn.duckdns.org">
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>Токен DDNS / Cloudflare API Token</label>
+            <input type="text" id="srv-ddns-token" placeholder="token">
+          </div>
+          <div class="field" id="srv-cf-zone-wrap" style="display:none;">
+            <label>Cloudflare Zone ID</label>
+            <input type="text" id="srv-cf-zone" placeholder="zone_id">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn" id="server-modal-cancel">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- BACKUP MODAL -->
+  <div class="modal-backdrop" id="backup-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Создать бэкап сервера</h2>
+        <button class="icon-btn" id="backup-modal-close">&times;</button>
+      </div>
+      <div style="display:grid; gap:10px;">
+        <label class="choice-card">
+          <input type="radio" name="backup-mode" value="full" checked>
+          <div>
+            <div class="choice-title">Полный бэкап (ключи + Docker-образы, ~100 МБ)</div>
+            <div class="choice-desc">Нужен 1 раз для переезда на любой новый чистый VPS с точно той же версией AmneziaWG.</div>
+          </div>
+        </label>
+        <label class="choice-card">
+          <input type="radio" name="backup-mode" value="keys">
+          <div>
+            <div class="choice-title">Только ключи и клиенты (~5 КБ, за 1 секунду)</div>
+            <div class="choice-desc">Быстрое сохранение конфигов, обфускации и списка всех подключённых устройств.</div>
+          </div>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="backup-cancel">Отмена</button>
+        <button type="button" class="btn btn-primary" id="backup-start">Начать бэкап</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEPLOY MODAL -->
+  <div class="modal-backdrop" id="deploy-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Установить на сервер</h2>
+        <button class="icon-btn" id="deploy-modal-close">&times;</button>
+      </div>
+      <p class="muted" style="margin-bottom:12px;">
+        Если на сервере <b>уже стоит AmneziaWG</b> — оставь «Без бэкапа», панель просто добавит управление без переустановки.<br>
+        Если это <b>новый чистый VPS</b> — выбери полный бэкап, чтобы перенести все ключи и телефоны.
+      </p>
+      <div class="field">
+        <label>Бэкап</label>
+        <select id="deploy-backup-select"></select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="deploy-cancel">Отмена</button>
+        <button type="button" class="btn btn-primary" id="deploy-start">Запустить установку</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOG MODAL -->
+  <div class="modal-backdrop" id="log-modal">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="log-modal-title">Выполнение</h2>
+        <button class="icon-btn" id="log-modal-close">&times;</button>
+      </div>
+      <pre class="console" id="log-console"></pre>
+      <div class="modal-footer">
+        <span class="muted" id="log-status">Выполняется...</span>
+        <button type="button" class="btn btn-primary" id="log-close-btn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" title="Нажми, чтобы открыть журнал"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
