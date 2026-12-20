@@ -48,8 +48,12 @@ VPS (Ubuntu/Debian)
 - `server_agent/acp_agent.py` — Zero-dependency Python 3 VPS agent (`AgentController`, HTTP API, fail-open watchdog, DDNS auto-update, live client list/add/rename/remove, parallel multi-port exit-IP probing).
 - `static/index.html`, `static/style.css`, `static/app.js`, `static/app.ico` — 3-tab Russian UI (1. Сменить IP для сайтов, 2. Телефоны и бэкапы, 3. Серверы и смена IP) with top status bar, global activity bar, collapsible bottom log drawer, animated multi-frame QR player, auto-backup panel, and IP-change panel.
 - `tests/test_core.py` — Unit tests (`unittest`, mocked SSH/subprocess/HTTP; safe to run offline).
-- `install.bat` — 1-click Windows setup (creates `.venv`, installs `requirements.txt`, creates Desktop shortcut).
-- `start.bat` — Windowless launcher via `.venv\Scripts\pythonw.exe`.
+- `install.ps1` — 1-line Windows PowerShell installer & updater (auto-installs Python 3.12 via `winget` if missing, downloads repo via Git or ZIP, creates `.venv`, installs `requirements.txt`, creates Desktop & Start Menu shortcuts, launches panel).
+- `install.bat` — Double-click wrapper for `install.ps1`.
+- `update.bat` — Double-click updater (`install.ps1 -UpdateOnly -NoLaunch`, preserves `data/` and `.venv/`).
+- `start.bat` — Windowless launcher via `.venv\Scripts\pythonw.exe` (auto-runs `install.bat` if `.venv` is missing).
+- `.github/workflows/tests.yml` — GitHub Actions CI (`windows-latest` & `ubuntu-latest`, Python 3.12, `py_compile` + `unittest`).
+- `assets/` — README hero banner (`banner.svg`) and synthetic-data UI previews (`preview-routing.png`, `preview-clients.png`).
 
 ## Critical Invariants & Real-World Pitfalls (DO NOT BREAK)
 

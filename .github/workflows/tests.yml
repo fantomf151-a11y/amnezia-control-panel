@@ -1,0 +1,47 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} (Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python-version: ["3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: >
+          python -m py_compile
+          app.py
+          core/__init__.py
+          core/storage.py
+          core/config_parsers.py
+          core/warp.py
+          core/ddns.py
+          core/awg_client_rewrite.py
+          core/qr.py
+          core/ssh_client.py
+          core/deployer.py
+          server_agent/acp_agent.py
+          tests/test_core.py
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v

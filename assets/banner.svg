@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" role="img" aria-label="Amnezia Control Panel">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f17"/>
+      <stop offset="55%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#0e1320"/>
+    </linearGradient>
+    <radialGradient id="glowBlue" cx="18%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="#4f7cff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#4f7cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowPurple" cx="85%" cy="82%" r="52%">
+      <stop offset="0%" stop-color="#7c5cff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#7c5cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGreen" cx="88%" cy="22%" r="36%">
+      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f7cff"/>
+      <stop offset="100%" stop-color="#7c5cff"/>
+    </linearGradient>
+    <linearGradient id="lineFlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4f7cff"/>
+      <stop offset="60%" stop-color="#7c5cff"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="roundFrame">
+      <rect x="0" y="0" width="1280" height="340" rx="22" ry="22"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#roundFrame)">
+    <rect width="1280" height="340" fill="url(#bgGrad)"/>
+    <rect width="1280" height="340" fill="url(#grid)"/>
+    <rect width="1280" height="340" fill="url(#glowBlue)"/>
+    <rect width="1280" height="340" fill="url(#glowPurple)"/>
+    <rect width="1280" height="340" fill="url(#glowGreen)"/>
+
+    <!-- Right-side subtle routing topology -->
+    <g transform="translate(860, 56)" opacity="0.95">
+      <!-- Connecting paths -->
+      <path d="M 55 114 C 100 114, 110 114, 148 114" fill="none" stroke="url(#lineFlow)" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M 232 104 C 276 104, 276 48, 318 48" fill="none" stroke="#22c55e" stroke-opacity="0.8" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M 232 124 C 276 124, 276 180, 318 180" fill="none" stroke="#7c5cff" stroke-opacity="0.85" stroke-width="2.2" stroke-linecap="round"/>
+
+      <!-- Glowing route dots -->
+      <circle cx="102" cy="114" r="3.5" fill="#4f7cff" filter="url(#softGlow)"/>
+      <circle cx="275" cy="70" r="3.5" fill="#22c55e" filter="url(#softGlow)"/>
+      <circle cx="275" cy="158" r="3.5" fill="#7c5cff" filter="url(#softGlow)"/>
+
+      <!-- Node 1: Clients -->
+      <rect x="0" y="84" width="76" height="60" rx="12" fill="#161b24" stroke="#2b3344" stroke-width="1.5"/>
+      <text x="38" y="110" text-anchor="middle" fill="#eef1f7" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600">Devices</text>
+      <text x="38" y="128" text-anchor="middle" fill="#939cb0" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="10">DDNS</text>
+
+      <!-- Node 2: Smart Router -->
+      <rect x="132" y="76" width="106" height="76" rx="14" fill="#161b24" stroke="#4f7cff" stroke-width="1.8"/>
+      <text x="185" y="106" text-anchor="middle" fill="#eef1f7" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12.5" font-weight="700">AmneziaWG</text>
+      <text x="185" y="124" text-anchor="middle" fill="#8eaaff" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="10.5">Smart Router</text>
+      <text x="185" y="139" text-anchor="middle" fill="#64748b" font-family="Consolas, monospace" font-size="9.5">sing-box</text>
+
+      <!-- Node 3: WARP -->
+      <rect x="298" y="20" width="96" height="56" rx="12" fill="#131c1a" stroke="#22c55e" stroke-opacity="0.7" stroke-width="1.5"/>
+      <circle cx="314" cy="40" r="4" fill="#22c55e" filter="url(#softGlow)"/>
+      <text x="352" y="44" text-anchor="middle" fill="#86efac" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="700">WARP</text>
+      <text x="346" y="61" text-anchor="middle" fill="#939cb0" font-family="Consolas, monospace" font-size="9.5">104.28.x.x</text>
+
+      <!-- Node 4: VLESS -->
+      <rect x="298" y="152" width="96" height="56" rx="12" fill="#191628" stroke="#7c5cff" stroke-opacity="0.75" stroke-width="1.5"/>
+      <circle cx="314" cy="172" r="4" fill="#a78bfa" filter="url(#softGlow)"/>
+      <text x="352" y="176" text-anchor="middle" fill="#c4b5fd" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="700">VLESS</text>
+      <text x="346" y="193" text-anchor="middle" fill="#939cb0" font-family="Consolas, monospace" font-size="9.5">Reality</text>
+
+      <!-- Status pill below topology -->
+      <rect x="86" y="220" width="222" height="26" rx="13" fill="#161b24" stroke="#2b3344" stroke-width="1"/>
+      <circle cx="104" cy="233" r="4" fill="#22c55e"/>
+      <text x="116" y="237" fill="#cbd5e1" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11">Private Agent: 172.29.172.1:8788</text>
+    </g>
+
+    <!-- Left emblem + Title -->
+    <g transform="translate(64, 68)">
+      <rect x="0" y="0" width="66" height="66" rx="16" fill="url(#badgeGrad)"/>
+      <path d="M33 13 L50 20 V34 C50 44.5 42.6 52.3 33 55 C23.4 52.3 16 44.5 16 34 V20 Z" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="33" cy="29" r="3.5" fill="#ffffff"/>
+      <path d="M33 32.5 V43 M26 39 L33 43 L40 39" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <text x="86" y="34" fill="#eef1f7" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="40" font-weight="800" letter-spacing="-0.6">Amnezia Control Panel</text>
+      <text x="88" y="64" fill="#939cb0" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="400">Локальная панель управления для self-hosted AmneziaWG 2.0 / 3.1 + AmneziaDNS</text>
+    </g>
+
+    <!-- Feature pills -->
+    <g transform="translate(64, 214)">
+      <rect x="0" y="0" width="184" height="38" rx="10" fill="#161b24" fill-opacity="0.92" stroke="#2b3344" stroke-width="1.2"/>
+      <circle cx="16" cy="19" r="4" fill="#22c55e"/>
+      <text x="28" y="24" fill="#e2e8f0" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600">DDNS без перепривязки</text>
+
+      <rect x="196" y="0" width="212" height="38" rx="10" fill="#161b24" fill-opacity="0.92" stroke="#2b3344" stroke-width="1.2"/>
+      <circle cx="212" cy="19" r="4" fill="#4f7cff"/>
+      <text x="224" y="24" fill="#e2e8f0" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600">WARP + VLESS мульти-роутинг</text>
+
+      <rect x="420" y="0" width="166" height="38" rx="10" fill="#161b24" fill-opacity="0.92" stroke="#2b3344" stroke-width="1.2"/>
+      <circle cx="436" cy="19" r="4" fill="#a78bfa"/>
+      <text x="448" y="24" fill="#e2e8f0" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600">Нативные QR + vpn://</text>
+
+      <rect x="598" y="0" width="188" height="38" rx="10" fill="#161b24" fill-opacity="0.92" stroke="#2b3344" stroke-width="1.2"/>
+      <circle cx="614" cy="19" r="4" fill="#f59e0b"/>
+      <text x="626" y="24" fill="#e2e8f0" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600">Авто-бэкапы и переезд</text>
+    </g>
+
+    <!-- Bottom accent bar -->
+    <text x="64" y="294" fill="#64748b" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12.5">Windows 10 / 11  •  Python 3.10+  •  Без окна терминала  •  Полностью локально и безопасно</text>
+  </g>
+
+  <rect x="0.75" y="0.75" width="1278.5" height="338.5" rx="21.5" ry="21.5" fill="none" stroke="#2b3344" stroke-width="1.5"/>
+</svg>
