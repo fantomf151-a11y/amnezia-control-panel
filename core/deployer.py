@@ -201,6 +201,14 @@ class AgentClient:
                 raise RuntimeError(res.get("error") or f"HTTP {code}")
             return res
         except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                # Multiple AmneziaWG servers share 172.29.172.1:8788; when the PC is connected
+                # to another server's VPN, a direct request hits the wrong agent (401/403).
+                # Fall back transparently to the SSH tunnel for the target server.
+                code, res = self._request_via_ssh(method, path, body=body, timeout=timeout)
+                if code >= 400:
+                    raise RuntimeError(res.get("error") or f"Ошибка агента (HTTP {code})")
+                return res
             err_body = e.read().decode("utf-8", errors="replace")
             try:
                 msg = json.loads(err_body).get("error", err_body)

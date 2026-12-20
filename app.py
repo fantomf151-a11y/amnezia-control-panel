@@ -562,6 +562,8 @@ def make_handler(store: Store, jobs: JobManager, shutdown_cb=None):
                         if not rp:
                             self._send_json(404, {"ok": False, "error": "Профиль маршрутизации не найден"})
                             return
+                        if rp.get("server_id") and str(rp["server_id"]) != srv_id:
+                            raise ValueError("Этот профиль принадлежит другому серверу")
                         # Allow multiple simultaneous selective profiles + at most one 'all' profile
                         if rp.get("mode") == "all":
                             new_ids = [

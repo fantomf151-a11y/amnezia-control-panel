@@ -13,9 +13,30 @@ from pathlib import Path
 from typing import Any
 
 PRESET_DOMAINS: dict[str, list[str]] = {
-    "OpenAI / ChatGPT": ["openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com"],
+    "OpenAI / ChatGPT": [
+        "openai.com",
+        "chatgpt.com",
+        "oaistatic.com",
+        "oaiusercontent.com",
+        "sora.com",
+        "chatgpt.livekit.cloud",
+    ],
     "Anthropic / Claude": ["anthropic.com", "claude.ai"],
-    "Google Gemini": ["gemini.google.com", "aistudio.google.com", "generativelanguage.googleapis.com"],
+    "Google Gemini": [
+        "gemini.google.com",
+        "aistudio.google.com",
+        "generativelanguage.googleapis.com",
+        "ai.google.dev",
+        "makersuite.google.com",
+        "bard.google.com",
+        "deepmind.google",
+        "labs.google",
+        "alkalimakersuite-pa.clients6.google.com",
+        "proactivebackend-pa.googleapis.com",
+        "robinfrontend-pa.googleapis.com",
+        "geller-pa.googleapis.com",
+        "waa-pa.clients6.google.com",
+    ],
     "Meta / Instagram": ["instagram.com", "cdninstagram.com", "facebook.com", "fbcdn.net", "threads.net"],
     "YouTube": ["youtube.com", "googlevideo.com", "ytimg.com", "youtu.be"],
     "Spotify": ["spotify.com", "scdn.co", "spotifycdn.com"],
@@ -100,6 +121,7 @@ class Store:
         self.backups_dir.mkdir(parents=True, exist_ok=True)
         self._state = self._load()
         self._sanitize_loaded_servers()
+        self._migrate_routing_profile_servers()
 
     def _sanitize_loaded_servers(self) -> None:
         with self._lock:
@@ -116,6 +138,31 @@ class Store:
                 new_tok = str(old_tok or "").strip()
                 if new_tok != old_tok:
                     srv["ddns_token"] = new_tok
+                    changed = True
+            if changed:
+                self._save_locked()
+
+    def _migrate_routing_profile_servers(self) -> None:
+        with self._lock:
+            servers = self._state.get("servers") or []
+            if not servers:
+                return
+            default_srv_id = str(servers[0].get("id") or "")
+            rp_owner: dict[str, str] = {}
+            for srv in servers:
+                sid = str(srv.get("id") or "")
+                for rid in srv.get("active_routing_profile_ids") or []:
+                    if rid:
+                        rp_owner.setdefault(str(rid), sid)
+                single = str(srv.get("active_routing_profile_id") or "")
+                if single:
+                    rp_owner.setdefault(single, sid)
+            changed = False
+            for rp in self._state.get("routing_profiles") or []:
+                if not isinstance(rp, dict):
+                    continue
+                if not str(rp.get("server_id") or "").strip():
+                    rp["server_id"] = rp_owner.get(str(rp.get("id") or ""), default_srv_id)
                     changed = True
             if changed:
                 self._save_locked()
@@ -197,6 +244,10 @@ class Store:
             before = len(self._state["servers"])
             self._state["servers"] = [s for s in self._state["servers"] if s["id"] != server_id]
             if len(self._state["servers"]) != before:
+                self._state["routing_profiles"] = [
+                    rp for rp in self._state["routing_profiles"]
+                    if str(rp.get("server_id") or "") != server_id
+                ]
                 self._save_locked()
                 return True
         return False
@@ -331,12 +382,14 @@ class Store:
                     + PRESET_DOMAINS["Anthropic / Claude"]
                     + PRESET_DOMAINS["Google Gemini"]
                 )
+                default_srv_id = str(self._state["servers"][0]["id"]) if self._state["servers"] else ""
                 self._state["routing_profiles"].extend([
                     {
                         "id": uuid.uuid4().hex[:12],
                         "name": f"ИИ через {up_short}",
                         "mode": "selective",
                         "profile_id": up_id,
+                        "server_id": default_srv_id,
                         "domains": ai_domains,
                         "created_at": utc_now_iso(),
                     },
@@ -345,6 +398,7 @@ class Store:
                         "name": f"Весь трафик через {up_short}",
                         "mode": "all",
                         "profile_id": up_id,
+                        "server_id": default_srv_id,
                         "domains": [],
                         "created_at": utc_now_iso(),
                     },
@@ -371,6 +425,7 @@ class Store:
                 "name": str(payload.get("name") or "Профиль").strip(),
                 "mode": mode,
                 "profile_id": str(payload.get("profile_id") or "").strip(),
+                "server_id": str(payload.get("server_id") or "").strip(),
                 "domains": normalize_domain_list(payload.get("domains")) if mode == "selective" else [],
                 "created_at": utc_now_iso(),
             }
@@ -390,6 +445,8 @@ class Store:
                         updated["mode"] = payload["mode"]
                     if "profile_id" in payload:
                         updated["profile_id"] = str(payload["profile_id"] or "").strip()
+                    if "server_id" in payload:
+                        updated["server_id"] = str(payload["server_id"] or "").strip()
                     if "domains" in payload:
                         updated["domains"] = normalize_domain_list(payload["domains"])
                     if updated["mode"] == "all":

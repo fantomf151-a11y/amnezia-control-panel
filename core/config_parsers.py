@@ -423,7 +423,7 @@ def build_singbox_config(
             "tag": "tun-in",
             "interface_name": "tun0",
             "address": ["172.19.0.1/30"],
-            "mtu": 1400,
+            "mtu": 1280,
             "auto_route": False,
             "strict_route": False,
             "stack": "system",
@@ -437,6 +437,9 @@ def build_singbox_config(
     ]
 
     if use_proxy:
+        # Force HTTP/3 QUIC (UDP/443) to fall back to HTTP/2 over TCP/443 so domain sniffing
+        # works reliably and browsers avoid UDP MTU-1280 blackholes over WARP/WireGuard.
+        rules.append({"inbound": ["tun-in"], "network": "udp", "port": 443, "outbound": "block"})
         # Internal-only mixed proxy bound inside private docker network (no published host port)
         # so acp-agent can reliably probe the active proxy exit IP in both selective & all modes.
         inbounds.append({
@@ -455,9 +458,10 @@ def build_singbox_config(
     return {
         "log": {"level": "warn"},
         "dns": {
+            "strategy": "ipv4_only",
             "servers": [
                 {"tag": "local-dns", "address": dns_server, "detour": "direct"},
-            ]
+            ],
         },
         "inbounds": inbounds,
         "outbounds": outbounds,
@@ -503,7 +507,7 @@ def build_singbox_config_multi(
             "tag": "tun-in",
             "interface_name": "tun0",
             "address": ["172.19.0.1/30"],
-            "mtu": 1400,
+            "mtu": 1280,
             "auto_route": False,
             "strict_route": False,
             "stack": "system",
@@ -514,6 +518,8 @@ def build_singbox_config_multi(
 
     rules: list[dict[str, Any]] = [
         {"ip_is_private": True, "outbound": "direct"},
+        # Force HTTP/3 QUIC (UDP/443) fallback to TCP/443 for reliable SNI sniffing & MTU-1280 stability
+        {"inbound": ["tun-in"], "network": "udp", "port": 443, "outbound": "block"},
     ]
 
     outbounds: list[dict[str, Any]] = []
@@ -571,9 +577,10 @@ def build_singbox_config_multi(
     cfg = {
         "log": {"level": "warn"},
         "dns": {
+            "strategy": "ipv4_only",
             "servers": [
                 {"tag": "local-dns", "address": dns_server, "detour": "direct"},
-            ]
+            ],
         },
         "inbounds": inbounds,
         "outbounds": outbounds,

@@ -238,6 +238,10 @@
     }
     return srv.active_routing_profile_id ? [srv.active_routing_profile_id] : [];
   }
+  function routingProfilesForServer(srv) {
+    if (!srv) return [];
+    return state.routing_profiles.filter((rp) => !rp.server_id || rp.server_id === srv.id);
+  }
   function upstreamName(profileId) {
     const p = state.profiles.find((x) => x.id === profileId);
     return p ? p.name : "не выбран VPN";
@@ -276,9 +280,7 @@
     $("top-direct-ip").textContent = srv.last_ip || srv.host || "—";
     if (!state.liveDirectIp) state.liveDirectIp = srv.last_ip || srv.host || "";
     if (!$("patch-domain").value.trim() && srv.domain) $("patch-domain").value = srv.domain;
-    if (!editingRpId && srv.domains && srv.domains.length && !builderDomains.length) {
-      builderDomains = [...srv.domains];
-    }
+    if (!editingRpId) builderDomains = [];
   }
 
   function renderAll() {
@@ -366,9 +368,16 @@
   function renderRoutingProfilesGrid() {
     const box = $("rp-grid");
     const srv = currentServer();
+    const srvLabel = srv ? srv.name : "—";
+    if ($("ip-verify-srv-name")) $("ip-verify-srv-name").textContent = srvLabel;
+    if ($("rp-grid-srv-name")) $("rp-grid-srv-name").textContent = srvLabel;
+    if (!editingRpId && $("rp-builder-title")) {
+      $("rp-builder-title").textContent = srv ? `Создать профиль для «${srv.name}»` : "Создать или настроить профиль";
+    }
     const isDirectActive = !srv || (srv.routing_mode || "direct") === "direct";
     const actIds = isDirectActive ? [] : activeRpIds(srv);
     const hasAnyActive = !isDirectActive;
+    const serverRps = routingProfilesForServer(srv);
 
     const directCard = `
       <div class="rp-card ${isDirectActive ? "active" : ""}">
@@ -387,7 +396,7 @@
       </div>
     `;
 
-    const rpCards = state.routing_profiles.map((rp) => {
+    const rpCards = serverRps.map((rp) => {
       const isActive = actIds.includes(rp.id);
       const liveMatch = (state.liveExits || []).find((e) => e.rp_id === rp.id);
       const modeBadge = rp.mode === "all" ? "Весь трафик" : `Только сайты (${(rp.domains || []).length})`;
@@ -417,7 +426,10 @@
       `;
     }).join("");
 
-    box.innerHTML = directCard + rpCards;
+    const emptyHint = (srv && !serverRps.length)
+      ? `<div class="rp-card"><div class="rp-top"><div><div class="rp-title muted">Нет своих профилей</div><div class="rp-sub">Для сервера «${escapeHtml(srv.name)}» профилей пока нет — создай первый в конструкторе ниже.</div></div></div></div>`
+      : "";
+    box.innerHTML = directCard + rpCards + emptyHint;
 
     box.querySelector("[data-activate-direct]")?.addEventListener("click", async (e) => {
       const s = currentServer();
@@ -524,9 +536,10 @@
   }
 
   function resetBuilder() {
+    const srv = currentServer();
     editingRpId = "";
     $("rp-builder-badge").textContent = "Конструктор";
-    $("rp-builder-title").textContent = "Создать или настроить профиль";
+    $("rp-builder-title").textContent = srv ? `Создать профиль для «${srv.name}»` : "Создать или настроить профиль";
     $("btn-rp-reset").style.display = "none";
     $("rp-name").value = "";
     const radio = document.querySelector(`input[name="routing-scope"][value="selective"]`);
@@ -635,6 +648,8 @@
   });
 
   async function saveRoutingProfileFromBuilder() {
+    const srv = currentServer();
+    if (!srv) throw new Error("Сначала выбери или добавь сервер");
     const mode = document.querySelector('input[name="routing-scope"]:checked')?.value || "selective";
     const profileId = $("rp-upstream").value;
     if (!profileId) throw new Error("Сначала выбери или создай VPN/WARP");
@@ -642,7 +657,13 @@
       throw new Error("Добавь хотя бы один сайт или выбери режим «Весь трафик»");
     }
     const name = $("rp-name").value.trim() || (mode === "all" ? `Весь трафик (${upstreamName(profileId)})` : `Сайты (${builderDomains.length} шт.)`);
-    const payload = { name, mode, profile_id: profileId, domains: mode === "selective" ? builderDomains : [] };
+    const payload = {
+      name,
+      mode,
+      profile_id: profileId,
+      server_id: srv.id,
+      domains: mode === "selective" ? builderDomains : [],
+    };
     if (editingRpId) {
       return (await api(`/api/routing-profiles/${editingRpId}`, { method: "PUT", body: JSON.stringify(payload) })).routing_profile;
     }
@@ -1265,6 +1286,7 @@
     state.liveCheckedAt = "";
     state.clients = [];
     state.clientsMeta = { total: 0, online_count: 0, total_rx_bytes: 0, total_tx_bytes: 0, updatedAt: "" };
+    resetBuilder();
     syncFromServer();
     renderAll();
     refreshStatus(true);

@@ -49,7 +49,7 @@ from core.config_parsers import (  # noqa: E402
     parse_wireguard_conf,
 )
 from core.ddns import update_cloudflare, update_duckdns  # noqa: E402
-from core.deployer import _read_tar_json, make_progress_logger  # noqa: E402
+from core.deployer import AgentClient, _read_tar_json, make_progress_logger  # noqa: E402
 from core.ssh_client import SSHManager  # noqa: E402
 from core.storage import Store  # noqa: E402
 from server_agent import acp_agent  # noqa: E402
@@ -135,19 +135,28 @@ class TestConfigParsers(unittest.TestCase):
         cfg_direct = build_singbox_config("direct", proxy_ob, ["openai.com"])
         self.assertEqual(cfg_direct["route"]["final"], "direct")
         self.assertEqual(cfg_direct["inbounds"][0]["type"], "tun")
+        self.assertEqual(cfg_direct["inbounds"][0]["mtu"], 1280)
+        self.assertEqual(cfg_direct["dns"]["strategy"], "ipv4_only")
         self.assertTrue(cfg_direct["inbounds"][0]["sniff"])
         self.assertTrue(cfg_direct["route"]["rules"][0]["ip_is_private"])
         self.assertNotIn("proxy", [o["tag"] for o in cfg_direct["outbounds"]])
+        quic_block = {"inbound": ["tun-in"], "network": "udp", "port": 443, "outbound": "block"}
+        self.assertNotIn(quic_block, cfg_direct["route"]["rules"])
 
         cfg_sel = build_singbox_config("selective", proxy_ob, ["OpenAI.com", "https://chatgpt.com/foo"])
         self.assertEqual(cfg_sel["route"]["final"], "direct")
-        self.assertEqual(cfg_sel["route"]["rules"][1], {"inbound": ["probe-in"], "outbound": "proxy"})
-        self.assertEqual(cfg_sel["route"]["rules"][2]["domain_suffix"], ["openai.com", "chatgpt.com"])
-        self.assertEqual(cfg_sel["route"]["rules"][2]["outbound"], "proxy")
+        self.assertEqual(cfg_sel["inbounds"][0]["mtu"], 1280)
+        self.assertEqual(cfg_sel["dns"]["strategy"], "ipv4_only")
+        self.assertIn(quic_block, cfg_sel["route"]["rules"])
+        self.assertIn({"inbound": ["probe-in"], "outbound": "proxy"}, cfg_sel["route"]["rules"])
+        self.assertIn({"domain_suffix": ["openai.com", "chatgpt.com"], "outbound": "proxy"}, cfg_sel["route"]["rules"])
         self.assertIn("probe-in", [i["tag"] for i in cfg_sel["inbounds"]])
 
         cfg_all = build_singbox_config("all", proxy_ob, [])
         self.assertEqual(cfg_all["route"]["final"], "proxy")
+        self.assertEqual(cfg_all["inbounds"][0]["mtu"], 1280)
+        self.assertEqual(cfg_all["dns"]["strategy"], "ipv4_only")
+        self.assertIn(quic_block, cfg_all["route"]["rules"])
         self.assertIn("proxy", [o["tag"] for o in cfg_all["outbounds"]])
         self.assertIn("probe-in", [i["tag"] for i in cfg_all["inbounds"]])
 
@@ -450,6 +459,28 @@ class TestStoreAndDDNS(unittest.TestCase):
                 self.assertTrue(st.delete_routing_profile(rp["id"]))
             st2 = Store(tmp)
             st2.ensure_default_routing_profiles()
+            self.assertEqual(len(st2.list_routing_profiles()), 0)
+
+    def test_routing_profiles_per_server_and_migration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            st = Store(tmp)
+            s1 = st.add_server({"name": "Srv1", "host": "1.2.3.4"})
+            s2 = st.add_server({"name": "Srv2", "host": "5.6.7.8"})
+            p = st.add_profile({"name": "WARP", "type": "warp", "parsed_outbound": {"type": "wireguard"}})
+            rp1 = st.add_routing_profile({"name": "RP1", "mode": "selective", "profile_id": p["id"], "domains": ["openai.com"]})
+            rp2 = st.add_routing_profile({"name": "RP2", "mode": "selective", "profile_id": p["id"], "domains": ["gemini.google.com"]})
+            st.update_server(s2["id"], {"active_routing_profile_ids": [rp2["id"]]})
+
+            # Reload migrates legacy server_id="" profiles to their owning server
+            st2 = Store(tmp)
+            by_id = {rp["id"]: rp for rp in st2.list_routing_profiles()}
+            self.assertEqual(by_id[rp1["id"]]["server_id"], s1["id"])
+            self.assertEqual(by_id[rp2["id"]]["server_id"], s2["id"])
+
+            # Explicit server_id update and cascade cleanup on delete_server
+            st2.update_routing_profile(rp1["id"], {"server_id": s2["id"]})
+            self.assertEqual(st2.get_routing_profile(rp1["id"])["server_id"], s2["id"])
+            self.assertTrue(st2.delete_server(s2["id"]))
             self.assertEqual(len(st2.list_routing_profiles()), 0)
 
     def test_auto_backup_settings_and_smart_rotation(self) -> None:
@@ -818,6 +849,22 @@ class TestDeployerAndSFTP(unittest.TestCase):
         self.assertIn("Скачивание: 1.0 / 100.0 МБ (1%)", logs[0])
         self.assertIn("15%", logs[1])
         self.assertIn("100.0 / 100.0 МБ (100%)", logs[2])
+
+    def test_agent_client_falls_back_to_ssh_on_401(self) -> None:
+        client = AgentClient({"host": "198.51.100.10", "agent_token": "tok_server_b"})
+        err_401 = urllib.error.HTTPError(
+            "http://172.29.172.1:8788/status",
+            401,
+            "Unauthorized",
+            hdrs=None,
+            fp=io.BytesIO(b'{"error":"Unauthorized"}'),
+        )
+        with patch.object(client, "_request_direct", side_effect=err_401) as m_dir, \
+             patch.object(client, "_request_via_ssh", return_value=(200, {"ok": True, "via": "ssh"})) as m_ssh:
+            res = client.request("GET", "/status")
+        self.assertEqual(res, {"ok": True, "via": "ssh"})
+        m_dir.assert_called_once()
+        m_ssh.assert_called_once()
 
 
 if __name__ == "__main__":
