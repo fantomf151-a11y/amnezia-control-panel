@@ -57,6 +57,14 @@ def _default_state() -> dict[str, Any]:
     }
 
 
+def normalize_hostname(raw: Any) -> str:
+    dom = str(raw or "").strip().lower()
+    for prefix in ("https://", "http://"):
+        if dom.startswith(prefix):
+            dom = dom[len(prefix) :]
+    return dom.split("/", 1)[0].split(":", 1)[0].strip().strip(".")
+
+
 def normalize_domain_list(domains: list[str] | str | None) -> list[str]:
     if not domains:
         return []
@@ -91,6 +99,26 @@ class Store:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.backups_dir.mkdir(parents=True, exist_ok=True)
         self._state = self._load()
+        self._sanitize_loaded_servers()
+
+    def _sanitize_loaded_servers(self) -> None:
+        with self._lock:
+            changed = False
+            for srv in self._state.get("servers", []):
+                if not isinstance(srv, dict):
+                    continue
+                old_dom = srv.get("domain", "")
+                new_dom = normalize_hostname(old_dom)
+                if new_dom != old_dom:
+                    srv["domain"] = new_dom
+                    changed = True
+                old_tok = srv.get("ddns_token", "")
+                new_tok = str(old_tok or "").strip()
+                if new_tok != old_tok:
+                    srv["ddns_token"] = new_tok
+                    changed = True
+            if changed:
+                self._save_locked()
 
     def _load(self) -> dict[str, Any]:
         if not self.state_path.exists():
@@ -221,7 +249,8 @@ class Store:
             base["agent_token"] = secrets.token_hex(32)
         base["bridge_gateway"] = str(base.get("bridge_gateway") or "172.29.172.1").strip()
         base["ddns_provider"] = base.get("ddns_provider") if base.get("ddns_provider") in ("none", "duckdns", "cloudflare") else "none"
-        base["domain"] = str(base.get("domain") or "").strip().lower()
+        base["domain"] = normalize_hostname(base.get("domain"))
+        base["ddns_token"] = str(base.get("ddns_token") or "").strip()
         base["routing_mode"] = base.get("routing_mode") if base.get("routing_mode") in ("direct", "selective", "all") else "direct"
         ids_raw = base.get("active_routing_profile_ids")
         if not isinstance(ids_raw, list):

@@ -407,8 +407,16 @@ class TestStoreAndDDNS(unittest.TestCase):
     def test_store_crud_and_persistence(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             st = Store(tmp)
-            srv = st.add_server({"name": "Main", "host": "1.2.3.4", "domains": ["ChatGPT.com"]})
+            srv = st.add_server({
+                "name": "Main",
+                "host": "1.2.3.4",
+                "domain": "https://MyVpn.duckdns.org/",
+                "ddns_token": "  tok-123  ",
+                "domains": ["ChatGPT.com"],
+            })
             self.assertTrue(srv["agent_token"])
+            self.assertEqual(srv["domain"], "myvpn.duckdns.org")
+            self.assertEqual(srv["ddns_token"], "tok-123")
             self.assertEqual(srv["domains"], ["chatgpt.com"])
 
             prof = st.add_profile({"name": "WARP", "type": "warp", "parsed_outbound": {"type": "wireguard"}})
@@ -484,6 +492,13 @@ class TestStoreAndDDNS(unittest.TestCase):
             called_url = m_open.call_args[0][0].full_url
             self.assertIn("domains=myvpn", called_url)
             self.assertIn("ip=5.6.7.8", called_url)
+
+            res2 = update_duckdns("https://MyVpn.duckdns.org/", " tok123 ", "1.2.3.4")
+            self.assertTrue(res2["ok"])
+            self.assertEqual(res2["domain"], "myvpn.duckdns.org")
+            called_url2 = m_open.call_args[0][0].full_url
+            self.assertIn("domains=myvpn&", called_url2)
+            self.assertIn("ip=1.2.3.4", called_url2)
 
         r1 = MagicMock()
         r1.read.return_value = json.dumps({"success": True, "result": [{"id": "rec1"}]}).encode()

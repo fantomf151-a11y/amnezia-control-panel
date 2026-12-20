@@ -9,21 +9,35 @@ import urllib.request
 from typing import Any
 
 
+def _clean_domain(raw: str) -> str:
+    dom = str(raw or "").strip().lower()
+    for prefix in ("https://", "http://"):
+        if dom.startswith(prefix):
+            dom = dom[len(prefix) :]
+    dom = dom.split("/", 1)[0].split(":", 1)[0].strip().strip(".")
+    return dom
+
+
 def update_duckdns(domain: str, token: str, ip: str, timeout: int = 15) -> dict[str, Any]:
-    sub = domain.strip().lower()
+    sub = _clean_domain(domain)
     if sub.endswith(".duckdns.org"):
         sub = sub[: -len(".duckdns.org")]
-    if not sub or not token or not ip:
+    tok = str(token or "").strip()
+    clean_ip = str(ip or "").strip()
+    if not sub or not tok or not clean_ip:
         raise ValueError("Для DuckDNS нужны домен, токен и IP")
 
-    query = urllib.parse.urlencode({"domains": sub, "token": token.strip(), "ip": ip.strip()})
+    query = urllib.parse.urlencode({"domains": sub, "token": tok, "ip": clean_ip})
     url = f"https://www.duckdns.org/update?{query}"
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": "AmneziaControlPanel/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         body = resp.read().decode("utf-8", errors="replace").strip()
     if body.upper() != "OK":
-        raise RuntimeError(f"DuckDNS вернул ошибку: {body!r}")
-    return {"ok": True, "provider": "duckdns", "domain": f"{sub}.duckdns.org", "ip": ip.strip()}
+        raise RuntimeError(
+            f"DuckDNS вернул ошибку: {body!r} — проверьте, что домен '{sub}.duckdns.org' "
+            "создан в вашем аккаунте DuckDNS и токен указан верно"
+        )
+    return {"ok": True, "provider": "duckdns", "domain": f"{sub}.duckdns.org", "ip": clean_ip}
 
 
 def _cf_request(method: str, path: str, token: str, body: dict[str, Any] | None = None, timeout: int = 15) -> dict[str, Any]:
@@ -48,7 +62,7 @@ def _cf_request(method: str, path: str, token: str, body: dict[str, Any] | None 
 
 
 def update_cloudflare(domain: str, token: str, zone_id: str, ip: str, timeout: int = 15) -> dict[str, Any]:
-    fqdn = domain.strip().lower().rstrip(".")
+    fqdn = _clean_domain(domain)
     zid = zone_id.strip()
     if not fqdn or not token or not zid or not ip:
         raise ValueError("Для Cloudflare нужны домен, API Token, Zone ID и IP")

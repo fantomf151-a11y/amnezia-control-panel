@@ -65,6 +65,10 @@ def _fetch_url_text(url: str, timeout: int = 6) -> str:
 def update_ddns_stdlib(ddns_cfg: dict[str, Any], ip: str) -> dict[str, Any]:
     provider = str(ddns_cfg.get("provider") or "none").lower()
     domain = str(ddns_cfg.get("domain") or "").strip().lower()
+    for prefix in ("https://", "http://"):
+        if domain.startswith(prefix):
+            domain = domain[len(prefix) :]
+    domain = domain.split("/", 1)[0].split(":", 1)[0].strip().strip(".")
     token = str(ddns_cfg.get("token") or "").strip()
     zone_id = str(ddns_cfg.get("cf_zone_id") or "").strip()
 
